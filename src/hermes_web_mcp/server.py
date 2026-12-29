@@ -170,6 +170,7 @@ from .memory import (
     MemoryWorkflow,
     InferenceResult,
 )
+from .vision.tools import VISION_TOOLS, dispatch_vision_tool
 from .utils import (
     cache_manager,
     rate_limit_manager,
@@ -939,7 +940,7 @@ TOOLS = [
         description="Get comprehensive memory system statistics including vector DB, embeddings, and inference cache.",
         inputSchema={"type": "object", "properties": {}},
     ),
-]
+] + VISION_TOOLS
 
 
 # Request/Response models
@@ -1160,6 +1161,9 @@ async def handle_call_tool(
         elif name == "memory_v2_stats":
             return await tool_memory_v2_stats(args)
         else:
+            vr = await dispatch_vision_tool(name, args)
+            if vr is not None:
+                return vr
             raise ValueError(f"Unknown tool: {name}")
     except Exception as e:
         logger.error(f"Tool {name} failed: {e}")
