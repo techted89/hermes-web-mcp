@@ -1,0 +1,1 @@
+/root/agent-browser-env/profiles/camoufox
