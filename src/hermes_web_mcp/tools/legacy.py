@@ -23,4 +23,17 @@ class LegacyToolAdapter(BaseTool):
         return params or {}
 
     async def execute(self, ctx, params):
-        return await self._handler(params)
+        if ctx is None:
+            from ..core.container import build_container
+            ctx = build_container()
+        result = await self._handler(params, app_ctx=ctx)
+        if isinstance(result, str):
+            try:
+                import json
+                parsed = json.loads(result)
+                if isinstance(parsed, dict):
+                    return parsed
+            except Exception:
+                pass
+            return {"result": result}
+        return result

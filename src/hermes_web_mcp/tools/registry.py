@@ -76,8 +76,8 @@ def build_legacy_registry() -> ToolRegistry:
     reg = ToolRegistry()
 
     def _make_handler(name):
-        async def handler(args):
-            result = await handle_call_tool(None, CallToolRequestParams(name=name, arguments=args or {}))
+        async def handler(args, app_ctx=None):
+            result = await handle_call_tool(None, CallToolRequestParams(name=name, arguments=args or {}), app_ctx=app_ctx)
             if result.content and hasattr(result.content[0], "text"):
                 return result.content[0].text
             return result

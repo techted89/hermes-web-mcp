@@ -171,6 +171,7 @@ from .memory import (
     InferenceResult,
 )
 from .vision.tools import VISION_TOOLS, dispatch_vision_tool
+from .core.container import build_container
 from .profile.tools import PROFILE_TOOLS, dispatch_profile_tool
 from .utils import (
     cache_manager,
@@ -1059,10 +1060,17 @@ async def handle_list_tools(
 async def handle_call_tool(
     context: ServerRequestContext,
     params: CallToolRequestParams,
+    app_ctx=None,
 ) -> CallToolResult:
     """Handle tool calls."""
+    if app_ctx is None:
+        app_ctx = build_container()
     name = params.name
     args = params.arguments or {}
+
+    # Correlation ID at MCP ingress
+    from .core.correlation import new_correlation_id, set_correlation_id
+    _cid = new_correlation_id()
 
     try:
         if name == "web_fetch":
