@@ -1179,6 +1179,14 @@ async def handle_call_tool(
             raise ValueError(f"Unknown tool: {name}")
     except Exception as e:
         logger.error(f"Tool {name} failed: {e}")
+        from .tools.base import ToolError
+        if isinstance(e, ToolError):
+            import json as _j
+            payload = e.to_mcp_payload()
+            return CallToolResult(
+                content=[TextContent(type="text", text=_j.dumps(payload, default=str))],
+                isError=True,
+            )
         return CallToolResult(
             content=[TextContent(type="text", text=f"Error: {str(e)}")],
             isError=True,
