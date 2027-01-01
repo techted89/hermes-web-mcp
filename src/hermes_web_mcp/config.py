@@ -61,6 +61,10 @@ class Settings(BaseSettings):
     cache_ttl_seconds: int = 300
     cache_max_size_mb: int = 500
 
+    # Memory settings
+    memory_db_path: str = "~/.hermes/web-mcp/memory.db"
+    memory_max_size_mb: int = 500
+
     # Rate limiting
     rate_limit_requests_per_minute: int = 60
     rate_limit_burst: int = 10
