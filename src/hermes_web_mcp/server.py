@@ -171,6 +171,7 @@ from .memory import (
     InferenceResult,
 )
 from .vision.tools import VISION_TOOLS, dispatch_vision_tool
+from .profile.tools import PROFILE_TOOLS, dispatch_profile_tool
 from .utils import (
     cache_manager,
     rate_limit_manager,
@@ -940,7 +941,7 @@ TOOLS = [
         description="Get comprehensive memory system statistics including vector DB, embeddings, and inference cache.",
         inputSchema={"type": "object", "properties": {}},
     ),
-] + VISION_TOOLS
+] + VISION_TOOLS + PROFILE_TOOLS
 
 
 # Request/Response models
@@ -1161,6 +1162,9 @@ async def handle_call_tool(
         elif name == "memory_v2_stats":
             return await tool_memory_v2_stats(args)
         else:
+            pr = await dispatch_profile_tool(name, args)
+            if pr is not None:
+                return pr
             vr = await dispatch_vision_tool(name, args)
             if vr is not None:
                 return vr
