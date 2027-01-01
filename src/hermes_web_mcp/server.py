@@ -3479,12 +3479,39 @@ async def websocket_route(websocket: WebSocket, connection_id: str):
 # Entry points
 async def run_stdio():
     """Run MCP server over stdio."""
+    import signal
+
+    loop = asyncio.get_event_loop()
+    stop_event = asyncio.Event()
+
+    def _request_shutdown():
+        stop_event.set()
+
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, _request_shutdown)
+        except NotImplementedError:
+            pass
+
     async with stdio_server() as (read_stream, write_stream):
-        await app.run(
-            read_stream,
-            write_stream,
-            app.create_initialization_options(),
+        run_task = asyncio.ensure_future(
+            app.run(read_stream, write_stream, app.create_initialization_options())
         )
+        await stop_event.wait()
+        run_task.cancel()
+        try:
+            await run_task
+        except (asyncio.CancelledError, Exception):
+            pass
+
+        # Graceful cleanup
+        try:
+            from .core.context import AppContext
+            from .core.container import build_container
+            ctx = build_container()
+            await ctx.close()
+        except Exception:
+            pass
 
 
 async def run_http():

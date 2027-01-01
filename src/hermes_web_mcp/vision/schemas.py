@@ -6,7 +6,14 @@ from pydantic import BaseModel, Field
 
 
 class VisionResponse(BaseModel):
-    pass
+    summary: str = ""
+    layout_and_composition: Dict[str, Any] = Field(default_factory=dict)
+    verbatim_text_and_characters: List[Dict[str, Any]] = Field(default_factory=list)
+    visual_details_and_states: Dict[str, Any] = Field(default_factory=dict)
+    context_alignment: Dict[str, Any] = Field(default_factory=dict)
+    confidence: float = 0.5
+    raw_response: Optional[str] = None
+    parse_error: Optional[str] = None
 
 class ImageInput(BaseModel):
     source_type: Literal[

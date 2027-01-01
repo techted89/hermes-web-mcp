@@ -74,7 +74,7 @@ class JobManager:
         job_id = str(uuid.uuid4())
         job = Job(job_id, coro_factory)
         self._jobs[job_id] = job
-        job._task = asyncio.ensure_future(self._run_with_sem(job))
+        job._task = asyncio.create_task(self._run_with_sem(job))
         return job_id
 
     async def _run_with_sem(self, job: Job) -> None:

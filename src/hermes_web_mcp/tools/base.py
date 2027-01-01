@@ -86,7 +86,15 @@ class BaseTool(Generic[TIn, TOut]):
         raise NotImplementedError
 
     async def before_execute(self, ctx: "AppContext", params: TIn) -> None:
-        pass
+        try:
+            from ..utils import rate_limit_manager
+            ok = await rate_limit_manager.wait_for(self.name, timeout=5.0)
+            if not ok:
+                raise RateLimitError(f"Rate limit exceeded for {self.name}", retriable=True)
+        except RateLimitError:
+            raise
+        except Exception:
+            pass
 
     async def execute(self, ctx: "AppContext", params: TIn) -> TOut:
         raise NotImplementedError
