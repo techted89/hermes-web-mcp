@@ -3449,6 +3449,49 @@ async def health():
     return {"status": "ok", "server": settings.server_name, "version": settings.server_version}
 
 
+@http_app.get("/healthz")
+async def healthz():
+    """Liveness: process alive, minimal overhead."""
+    return {"status": "ok", "checks": {"process": "alive"}}
+
+
+@http_app.get("/readyz")
+async def readyz():
+    """Readiness: dependencies, registry count, shutdown state."""
+    from .core.health import HealthChecker
+    checker = _get_health_checker()
+    return await checker.readiness({
+        "tool_registry": _registry_ready,
+        "shutdown": _not_shutting_down,
+    })
+
+
+_health_checker: Optional[HealthChecker] = None
+
+
+def _get_health_checker() -> "HealthChecker":
+    global _health_checker
+    if _health_checker is None:
+        from .core.health import HealthChecker
+        _health_checker = HealthChecker()
+    return _health_checker
+
+
+def _registry_ready() -> bool:
+    try:
+        from .tools.registry import build_legacy_registry
+        return len(build_legacy_registry()) == 55
+    except Exception:
+        return False
+
+
+def _not_shutting_down() -> bool:
+    try:
+        return not _get_health_checker().shutting_down
+    except Exception:
+        return True
+
+
 @http_app.get("/health/detailed")
 async def health_detailed():
     """Detailed health check."""

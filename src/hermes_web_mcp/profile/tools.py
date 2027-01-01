@@ -67,19 +67,49 @@ async def tool_profile_update(args: Dict[str, Any]) -> CallToolResult:
     path = args["path"]
     fields = args["fields"]
     overwrite = args.get("overwrite", False)
+    # Idempotency
+    from ..core.idempotency import idempotency_store
+    idem_key = args.get("idempotency_key")
+    if idem_key:
+        rec = idempotency_store.check(idem_key, "profile_update", fields)
+        if rec is not None:
+            if rec.status == "completed" and rec.payload:
+                return _text_result({"idempotent_replay": True, "result": rec.payload})
+            if rec.tool_name != "profile_update" or (rec.request_hash != idempotency_store._hash(fields)):
+                from ..tools.base import ToolError
+                raise ToolError("IDEMPOTENCY_CONFLICT", "conflicting payload for idempotency key", retriable=False)
+        else:
+            idempotency_store.claim(idem_key, "profile_update", fields)
     added = {}
     for k, v in fields.items():
         ok = _manager.update_field(path, k, v, overwrite=overwrite)
         if ok:
             added[k] = v
-    return _text_result({"added": added, "path": path})
+    result = {"added": added, "path": path}
+    if idem_key:
+        idempotency_store.complete(idem_key, result)
+    return _text_result(result)
 
 
 async def tool_profile_merge_sources(args: Dict[str, Any]) -> CallToolResult:
     path = args["path"]
     extracted = args["extracted"]
     overwrite = args.get("overwrite", False)
+    from ..core.idempotency import idempotency_store
+    idem_key = args.get("idempotency_key")
+    if idem_key:
+        rec = idempotency_store.check(idem_key, "profile_merge_sources", extracted)
+        if rec is not None:
+            if rec.status == "completed" and rec.payload:
+                return _text_result({"idempotent_replay": True, "result": rec.payload})
+            if rec.tool_name != "profile_merge_sources" or (rec.request_hash != idempotency_store._hash(extracted)):
+                from ..tools.base import ToolError
+                raise ToolError("IDEMPOTENCY_CONFLICT", "conflicting payload for idempotency key", retriable=False)
+        else:
+            idempotency_store.claim(idem_key, "profile_merge_sources", extracted)
     result = _manager.merge_sources(path, extracted, overwrite=overwrite)
+    if idem_key:
+        idempotency_store.complete(idem_key, result)
     return _text_result(result)
 
 

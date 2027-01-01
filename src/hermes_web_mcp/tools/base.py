@@ -117,14 +117,27 @@ class BaseTool(Generic[TIn, TOut]):
                 pass
         start = time.monotonic()
         try:
+            from ..core.metrics import metrics
+            metrics.counter(f"tool_calls_total").inc()
             params = await self.validate_input(raw_params)
             await self.before_execute(ctx, params)
             result = await self.execute(ctx, params)
             out = await self.normalize_output(result)
-            out["_duration_ms"] = int((time.monotonic() - start) * 1000)
+            dur = int((time.monotonic() - start) * 1000)
+            out["_duration_ms"] = dur
+            try:
+                from ..core.metrics import metrics
+                metrics.histogram("tool_duration_ms").observe(dur / 1000.0)
+            except Exception:
+                pass
             out["_correlation_id"] = correlation_id
             return out
         except Exception as e:
+            try:
+                from ..core.metrics import metrics
+                metrics.counter("tool_errors_total").inc()
+            except Exception:
+                pass
             err = await self.on_error(ctx, e)
             err["_duration_ms"] = int((time.monotonic() - start) * 1000)
             err["_correlation_id"] = correlation_id
