@@ -109,6 +109,12 @@ class BaseTool(Generic[TIn, TOut]):
 
     async def run(self, ctx: "AppContext", raw_params: Dict[str, Any],
                   correlation_id: str = "") -> Dict[str, Any]:
+        if not correlation_id:
+            try:
+                from ..core.correlation import get_correlation_id
+                correlation_id = get_correlation_id()
+            except Exception:
+                pass
         start = time.monotonic()
         try:
             params = await self.validate_input(raw_params)

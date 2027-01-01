@@ -23,8 +23,9 @@ class VisionJob:
 
 
 class VisionJobManager:
-    def __init__(self):
+    def __init__(self, max_concurrency: int = 4):
         self._jobs: Dict[str, VisionJob] = {}
+        self._sem = asyncio.Semaphore(max_concurrency)
 
     def submit(self, coro_factory, provider=None, model=None) -> str:
         job_id = str(uuid.uuid4())
@@ -52,7 +53,11 @@ class VisionJobManager:
                 job.completed_at = time.time()
                 job.elapsed_ms = int((time.time() - t0) * 1000)
 
-        task = asyncio.ensure_future(_runner())
+        async def _guarded():
+            async with self._sem:
+                await _runner()
+
+        task = asyncio.create_task(_guarded())
         job._task = task
         return job_id
 
