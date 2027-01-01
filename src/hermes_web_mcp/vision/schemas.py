@@ -136,6 +136,29 @@ def parse_vision_response(raw: str) -> Dict[str, Any]:
     if start != -1 and end != -1 and end > start:
         text = text[start:end + 1]
     try:
-        return json.loads(text)
+        data = json.loads(text)
     except (json.JSONDecodeError, ValueError):
         return {"raw_response": raw, "parse_error": "invalid JSON", "confidence": 0.5}
+
+    if not isinstance(data, dict):
+        return {"raw_response": raw, "parse_error": "response is not a JSON object", "confidence": 0.5}
+
+    # Coerce into the typed VisionResponse contract
+    try:
+        coerced = {
+            "summary": str(data.get("summary", "")),
+            "layout_and_composition": data.get("layout_and_composition", {}) or {},
+            "verbatim_text_and_characters": data.get("verbatim_text_and_characters", []) or [],
+            "visual_details_and_states": data.get("visual_details_and_states", {}) or {},
+            "context_alignment": data.get("context_alignment", {}) or {},
+            "confidence": float(data.get("confidence", 0.5)),
+        }
+        # Preserve extra fields as raw_response for traceability
+        extra = {k: v for k, v in data.items() if k not in coerced}
+        if extra:
+            coerced["raw_response"] = json.dumps(extra, default=str)
+        # Validate through Pydantic (raises on bad types)
+        validated = VisionResponse(**coerced)
+        return validated.model_dump()
+    except Exception as e:
+        return {"raw_response": raw, "parse_error": f"schema coercion failed: {e}", "confidence": 0.5}

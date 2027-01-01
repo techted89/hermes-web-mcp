@@ -75,6 +75,7 @@ class VisionProviderClient:
 
 
 class VisionProviderRouter:
+    _cbs: dict = {}
     def __init__(self):
         self.registry = vision_registry
 
@@ -119,17 +120,30 @@ class VisionProviderRouter:
         order = [p for p in order if p in avail]
 
         last_error = None
+        from ..core.circuit_breaker import CircuitBreaker
+        from ..core.retry import RetryPolicy
+        retry = RetryPolicy(max_attempts=2)
         for pid in order:
             client = self.build_client(pid, model_override if (provider_override == pid or provider_override is None) else None)
             if client is None:
                 continue
+            cb = getattr(self, "_cbs", None) or {}
+            breaker = cb.setdefault(pid, CircuitBreaker(failure_threshold=3, recovery_timeout=30.0))
             try:
-                result = await client.analyze(messages, max_tokens=max_tokens, temperature=temperature, detail=detail)
+                if breaker.is_open:
+                    logger.warning("vision provider %s circuit OPEN, skipping", pid)
+                    last_error = RuntimeError(f"circuit open for {pid}")
+                    continue
+                result = await retry.execute(
+                    client.analyze, messages, max_tokens=max_tokens, temperature=temperature, detail=detail
+                )
+                breaker._on_success()
                 await client.close()
                 return result
             except Exception as e:
+                breaker._on_failure()
                 last_error = e
-                logger.warning("vision provider %s failed: %s", pid, e)
+                logger.warning("vision provider %s failed (retry exhausted/circuit): %s", pid, e)
                 await client.close()
                 continue
         raise RuntimeError(f"All vision providers failed. Last error: {last_error}")
